@@ -1,3 +1,5 @@
+import Link from 'next/link';
+
 export default function LandingPage() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-blue-50 to-white">
@@ -12,9 +14,9 @@ export default function LandingPage() {
               <a href="#features" className="text-gray-600 hover:text-gray-900">Features</a>
               <a href="#pricing" className="text-gray-600 hover:text-gray-900">Pricing</a>
               <a href="#testimonials" className="text-gray-600 hover:text-gray-900">Testimonials</a>
-              <button className="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700">
+              <Link href="/login" className="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700">
                 Start Free Trial
-              </button>
+              </Link>
             </div>
           </div>
         </div>
@@ -31,12 +33,12 @@ export default function LandingPage() {
           SSL certificates expire, or forms break. Send beautiful white-label reports to clients.
         </p>
         <div className="flex flex-col sm:flex-row gap-4 justify-center">
-          <button className="bg-blue-600 text-white px-8 py-3 rounded-lg text-lg font-semibold hover:bg-blue-700">
+          <Link href="/login" className="bg-blue-600 text-white px-8 py-3 rounded-lg text-lg font-semibold hover:bg-blue-700 inline-block text-center">
             Start 14-Day Free Trial
-          </button>
-          <button className="border border-gray-300 text-gray-700 px-8 py-3 rounded-lg text-lg font-semibold hover:bg-gray-50">
+          </Link>
+          <Link href="/dashboard" className="border border-gray-300 text-gray-700 px-8 py-3 rounded-lg text-lg font-semibold hover:bg-gray-50 inline-block text-center">
             View Demo
-          </button>
+          </Link>
         </div>
         <p className="text-sm text-gray-500 mt-4">No credit card required. Set up in 2 minutes.</p>
       </div>
@@ -160,9 +162,9 @@ export default function LandingPage() {
                   </li>
                 </ul>
 
-                <button className="w-full bg-gray-100 text-gray-900 py-3 rounded-lg font-semibold hover:bg-gray-200">
+                <Link href="/login" className="block w-full bg-gray-100 text-gray-900 py-3 rounded-lg font-semibold hover:bg-gray-200 text-center">
                   Start Free Trial
-                </button>
+                </Link>
               </div>
             </div>
 
@@ -203,9 +205,9 @@ export default function LandingPage() {
                   </li>
                 </ul>
 
-                <button className="w-full bg-white text-blue-600 py-3 rounded-lg font-semibold hover:bg-gray-100">
+                <Link href="/login" className="block w-full bg-white text-blue-600 py-3 rounded-lg font-semibold hover:bg-gray-100 text-center">
                   Start Free Trial
-                </button>
+                </Link>
               </div>
             </div>
 
@@ -243,9 +245,9 @@ export default function LandingPage() {
                   </li>
                 </ul>
 
-                <button className="w-full bg-gray-100 text-gray-900 py-3 rounded-lg font-semibold hover:bg-gray-200">
+                <Link href="/login" className="block w-full bg-gray-100 text-gray-900 py-3 rounded-lg font-semibold hover:bg-gray-200 text-center">
                   Contact Sales
-                </button>
+                </Link>
               </div>
             </div>
           </div>
@@ -322,9 +324,9 @@ export default function LandingPage() {
           <p className="text-xl text-blue-100 mb-8 max-w-2xl mx-auto">
             Join hundreds of agencies who trust SitesInCheck to keep their clients happy.
           </p>
-          <button className="bg-white text-blue-600 px-8 py-3 rounded-lg text-lg font-semibold hover:bg-gray-100">
+          <Link href="/login" className="inline-block bg-white text-blue-600 px-8 py-3 rounded-lg text-lg font-semibold hover:bg-gray-100">
             Start Your Free Trial
-          </button>
+          </Link>
         </div>
       </div>
 
