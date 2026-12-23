@@ -1,0 +1,66 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  agencyName    String?
+  stripeCustomerId String?  @unique
+  subscriptionStatus String? @default("trial")
+  trialEndsAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sites         Site[]
+  reports       Report[]
+}
+
+model Site {
+  id          String   @id @default(cuid())
+  url         String
+  name        String
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  isActive    Boolean  @default(true)
+  checkFrequency Int   @default(5) // minutes
+  lastChecked DateTime?
+  lastStatus  String?  // "up", "down", "ssl_expiring", "form_broken"
+  sslExpiry   DateTime?
+  createdAt   DateTime @default(now())
+  checks      Check[]
+
+  @@index([userId])
+}
+
+model Check {
+  id          String   @id @default(cuid())
+  siteId      String
+  site        Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  status      String   // "up", "down", "ssl_warning", "form_error"
+  responseTime Int?    // milliseconds
+  statusCode  Int?
+  error       String?
+  createdAt   DateTime @default(now())
+
+  @@index([siteId, createdAt])
+}
+
+model Report {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  period      String   // "weekly", "monthly"
+  data        Json     // Store report data
+  sentAt      DateTime?
+  createdAt   DateTime @default(now())
+}
