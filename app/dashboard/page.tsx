@@ -1,221 +1,131 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { toast } from 'react-hot-toast';
-
-interface Site {
-  id: string;
-  name: string;
-  url: string;
-  lastStatus: string;
-  lastChecked: string;
-  sslExpiry: string;
-  checks: Check[];
-}
-
-interface Check {
-  id: string;
-  status: string;
-  responseTime: number;
-  createdAt: string;
-}
 
 export default function Dashboard() {
-  const [sites, setSites] = useState<Site[]>([]);
+  const [sites, setSites] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showAddSite, setShowAddSite] = useState(false);
-  const [newSite, setNewSite] = useState({ name: '', url: '' });
+  const [showAdd, setShowAdd] = useState(false);
+  const [name, setName] = useState('');
+  const [url, setUrl] = useState('');
 
   useEffect(() => {
-    fetchSites();
-    // Refresh every 30 seconds
-    const interval = setInterval(fetchSites, 30000);
-    return () => clearInterval(interval);
+    const saved = localStorage.getItem('sites');
+    if (saved) {
+      setSites(JSON.parse(saved));
+    }
+    setLoading(false);
   }, []);
 
-  const fetchSites = async () => {
-    try {
-      const response = await fetch('/api/sites');
-      const data = await response.json();
-      setSites(data.sites);
-    } catch (error) {
-      toast.error('Failed to load sites');
-    } finally {
-      setLoading(false);
-    }
+  const saveSites = (newSites: any[]) => {
+    setSites(newSites);
+    localStorage.setItem('sites', JSON.stringify(newSites));
   };
 
-  const addSite = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      const response = await fetch('/api/sites', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newSite)
-      });
-
-      if (response.ok) {
-        toast.success('Site added successfully');
-        setNewSite({ name: '', url: '' });
-        setShowAddSite(false);
-        fetchSites();
-      } else {
-        toast.error('Failed to add site');
-      }
-    } catch (error) {
-      toast.error('Error adding site');
-    }
+  const addSite = () => {
+    if (!name || !url) return alert('Fill in all fields');
+    
+    const newSite = {
+      id: Date.now(),
+      name: name,
+      url: url,
+      status: 'pending',
+      lastChecked: new Date().toLocaleString()
+    };
+    
+    saveSites([...sites, newSite]);
+    setName('');
+    setUrl('');
+    setShowAdd(false);
   };
 
-  const runCheck = async (siteId: string) => {
+  const checkSite = async (id: number) => {
+    const site = sites.find(s => s.id === id);
+    if (!site) return;
+    
     try {
       const response = await fetch('/api/check', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ siteId })
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({url: site.url})
       });
-
-      if (response.ok) {
-        toast.success('Check completed');
-        fetchSites();
-      }
-    } catch (error) {
-      toast.error('Check failed');
+      const data = await response.json();
+      
+      const updated = sites.map(s => 
+        s.id === id ? {...s, status: data.status, lastChecked: new Date().toLocaleString()} : s
+      );
+      saveSites(updated);
+    } catch (e) {
+      alert('Error checking site');
     }
   };
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'up': return 'bg-green-100 text-green-800';
-      case 'down': return 'bg-red-100 text-red-800';
-      case 'ssl_warning': return 'bg-yellow-100 text-yellow-800';
-      case 'form_error': return 'bg-orange-100 text-orange-800';
-      default: return 'bg-gray-100 text-gray-800';
-    }
+  const deleteSite = (id: number) => {
+    saveSites(sites.filter(s => s.id !== id));
   };
 
-  const getStatusIcon = (status: string) => {
-    switch (status) {
-      case 'up': return '✅';
-      case 'down': return '🔴';
-      case 'ssl_warning': return '⚠️';
-      case 'form_error': return '⚠️';
-      default: return '❓';
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-xl">Loading your sites...</div>
-      </div>
-    );
-  }
+  if (loading) return <div className="p-8">Loading...</div>;
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <header className="bg-white shadow">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">SitesInCheck</h1>
-            <p className="text-sm text-gray-500">Keep your clients happy</p>
-          </div>
-          <button
-            onClick={() => setShowAddSite(true)}
-            className="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 flex items-center gap-2"
+    <div className="min-h-screen bg-gray-50 p-8">
+      <div className="max-w-4xl mx-auto">
+        <div className="flex justify-between items-center mb-8">
+          <h1 className="text-3xl font-bold">SitesInCheck Dashboard</h1>
+          <button 
+            onClick={() => setShowAdd(true)}
+            className="bg-blue-600 text-white px-4 py-2 rounded"
           >
-            <span>+</span> Add Client Site
+            Add Site
           </button>
         </div>
-      </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Stats Overview */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-          <div className="bg-white p-6 rounded-lg shadow">
-            <div className="text-2xl font-bold text-gray-900">{sites.length}</div>
-            <div className="text-sm text-gray-500">Total Sites</div>
+        {sites.length === 0 ? (
+          <div className="bg-white p-8 rounded shadow text-center">
+            <p className="text-gray-500 mb-4">No sites yet. Add your first client site!</p>
+            <button 
+              onClick={() => setShowAdd(true)}
+              className="bg-blue-600 text-white px-6 py-2 rounded"
+            >
+              Add Site
+            </button>
           </div>
-          <div className="bg-white p-6 rounded-lg shadow">
-            <div className="text-2xl font-bold text-green-600">
-              {sites.filter(s => s.lastStatus === 'up').length}
-            </div>
-            <div className="text-sm text-gray-500">Sites Up</div>
-          </div>
-          <div className="bg-white p-6 rounded-lg shadow">
-            <div className="text-2xl font-bold text-red-600">
-              {sites.filter(s => s.lastStatus === 'down').length}
-            </div>
-            <div className="text-sm text-gray-500">Sites Down</div>
-          </div>
-          <div className="bg-white p-6 rounded-lg shadow">
-            <div className="text-2xl font-bold text-yellow-600">
-              {sites.filter(s => s.lastStatus === 'ssl_warning').length}
-            </div>
-            <div className="text-sm text-gray-500">SSL Warnings</div>
-          </div>
-        </div>
-
-        {/* Sites Table */}
-        <div className="bg-white shadow rounded-lg overflow-hidden">
-          <div className="px-6 py-4 border-b border-gray-200">
-            <h2 className="text-lg font-semibold text-gray-900">Monitored Sites</h2>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
+        ) : (
+          <div className="bg-white rounded shadow overflow-hidden">
+            <table className="min-w-full">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Site
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Response Time
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    SSL Expiry
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Last Checked
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Actions
-                  </th>
+                  <th className="px-6 py-3 text-left">Name</th>
+                  <th className="px-6 py-3 text-left">URL</th>
+                  <th className="px-6 py-3 text-left">Status</th>
+                  <th className="px-6 py-3 text-left">Actions</th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {sites.map((site) => (
-                  <tr key={site.id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm font-medium text-gray-900">{site.name}</div>
-                      <div className="text-sm text-gray-500">{site.url}</div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(site.lastStatus)}`}>
-                        {getStatusIcon(site.lastStatus)} {site.lastStatus}
+              <tbody>
+                {sites.map(site => (
+                  <tr key={site.id} className="border-t">
+                    <td className="px-6 py-4">{site.name}</td>
+                    <td className="px-6 py-4 text-sm text-gray-600">{site.url}</td>
+                    <td className="px-6 py-4">
+                      <span className={`px-2 py-1 rounded text-xs font-bold ${
+                        site.status === 'up' ? 'bg-green-100 text-green-800' :
+                        site.status === 'down' ? 'bg-red-100 text-red-800' :
+                        'bg-yellow-100 text-yellow-800'
+                      }`}>
+                        {site.status.toUpperCase()}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {site.checks[0]?.responseTime ? `${site.checks[0].responseTime}ms` : '-'}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {site.sslExpiry ? new Date(site.sslExpiry).toLocaleDateString() : '-'}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {site.lastChecked ? new Date(site.lastChecked).toLocaleString() : 'Never'}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                      <button
-                        onClick={() => runCheck(site.id)}
-                        className="text-blue-600 hover:text-blue-900 mr-4"
+                    <td className="px-6 py-4">
+                      <button 
+                        onClick={() => checkSite(site.id)}
+                        className="text-blue-600 hover:underline mr-3"
                       >
-                        Check Now
+                        Check
                       </button>
-                      <button className="text-gray-600 hover:text-gray-900">
-                        View Report
+                      <button 
+                        onClick={() => deleteSite(site.id)}
+                        className="text-red-600 hover:underline"
+                      >
+                        Delete
                       </button>
                     </td>
                   </tr>
@@ -223,60 +133,44 @@ export default function Dashboard() {
               </tbody>
             </table>
           </div>
-        </div>
+        )}
 
-        {/* Add Site Modal */}
-        {showAddSite && (
+        {showAdd && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-            <div className="bg-white rounded-lg p-6 w-full max-w-md">
-              <h3 className="text-lg font-semibold mb-4">Add Client Site</h3>
-              <form onSubmit={addSite} className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Site Name
-                  </label>
-                  <input
-                    type="text"
-                    value={newSite.name}
-                    onChange={(e) => setNewSite({...newSite, name: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Acme Corp Website"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    URL
-                  </label>
-                  <input
-                    type="url"
-                    value={newSite.url}
-                    onChange={(e) => setNewSite({...newSite, url: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="https://example.com"
-                    required
-                  />
-                </div>
-                <div className="flex gap-3 pt-4">
-                  <button
-                    type="button"
-                    onClick={() => setShowAddSite(false)}
-                    className="flex-1 px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
-                  >
-                    Add Site
-                  </button>
-                </div>
-              </form>
+            <div className="bg-white p-6 rounded-lg w-full max-w-md">
+              <h3 className="text-lg font-bold mb-4">Add New Site</h3>
+              <input
+                type="text"
+                placeholder="Site Name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full p-2 border rounded mb-3"
+              />
+              <input
+                type="url"
+                placeholder="https://example.com"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                className="w-full p-2 border rounded mb-4"
+              />
+              <div className="flex gap-2">
+                <button 
+                  onClick={() => setShowAdd(false)}
+                  className="flex-1 p-2 border rounded"
+                >
+                  Cancel
+                </button>
+                <button 
+                  onClick={addSite}
+                  className="flex-1 p-2 bg-blue-600 text-white rounded"
+                >
+                  Add Site
+                </button>
+              </div>
             </div>
           </div>
         )}
-      </main>
+      </div>
     </div>
   );
 }
