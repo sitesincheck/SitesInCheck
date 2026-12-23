@@ -1,50 +1,61 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
-import { checkSite } from '@/lib/monitor';
-
-const prisma = new PrismaClient();
 
 export async function POST(request: NextRequest) {
   try {
-    const { siteId } = await request.json();
-
-    const site = await prisma.site.findUnique({
-      where: { id: siteId }
-    });
-
-    if (!site) {
-      return NextResponse.json({ error: 'Site not found' }, { status: 404 });
+    const { url } = await request.json();
+    
+    if (!url) {
+      return NextResponse.json({ error: 'URL is required' }, { status: 400 });
     }
 
-    const result = await checkSite(site.url);
-
-    // Save check
-    await prisma.check.create({
-      data: {
-        siteId,
-        status: result.status,
-        responseTime: result.responseTime,
-        statusCode: result.statusCode,
-        error: result.error
+    // Simple check - just try to fetch the URL
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+      
+      const response = await fetch(url, {
+        method: 'HEAD', // Just check headers, faster
+        signal: controller.signal,
+      });
+      
+      clearTimeout(timeoutId);
+      
+      return NextResponse.json({ 
+        status: response.ok ? 'up' : 'down',
+        statusCode: response.status,
+        checkedAt: new Date().toISOString()
+      });
+    } catch (fetchError) {
+      // If HEAD fails, try GET
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 10000);
+        
+        const response = await fetch(url, {
+          method: 'GET',
+          signal: controller.signal,
+        });
+        
+        clearTimeout(timeoutId);
+        
+        return NextResponse.json({ 
+          status: response.ok ? 'up' : 'down',
+          statusCode: response.status,
+          checkedAt: new Date().toISOString()
+        });
+      } catch (error) {
+        return NextResponse.json({ 
+          status: 'down',
+          error: 'Could not reach site',
+          checkedAt: new Date().toISOString()
+        });
       }
-    });
-
-    // Update site
-    const updatedSite = await prisma.site.update({
-      where: { id: siteId },
-      data: {
-        lastChecked: new Date(),
-        lastStatus: result.status,
-        sslExpiry: result.sslExpiry
-      }
-    });
-
-    return NextResponse.json({ 
-      result,
-      site: updatedSite 
-    });
+    }
   } catch (error) {
     console.error('Error checking site:', error);
-    return NextResponse.json({ error: 'Failed to check site' }, { status: 500 });
+    return NextResponse.json({ 
+      status: 'unknown',
+      error: 'Error checking site'
+    }, { status: 500 });
   }
 }
